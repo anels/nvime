@@ -1,0 +1,25 @@
+# Swap and Temporary Files
+*.swp
+*.swo
+*~
+.netrwhist
+
+# Neovim specific temp files (if accidentally dumped here)
+Session.vim
+.lsp/
+.nvim/
+Shada
+*.shada
+*.log
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# NOTE: lazy-lock.json MUST NOT BE IGNORED.
+# It tracks the exact commit of your plugins so your config works identically on macOS and Windows!
