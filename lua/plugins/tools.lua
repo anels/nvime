@@ -23,12 +23,12 @@ return {
         desc = "Toggle Oil",
       },
       {
-        "<leader>f",
+        "<leader>o",
         function()
           local dir = vim.fn.expand("%:p:h")
           require("oil").open(dir == "" and vim.fn.getcwd() or dir)
         end,
-        desc = "Find current file in Oil",
+        desc = "Open current file's directory in Oil",
       },
       {
         "<leader>ea",

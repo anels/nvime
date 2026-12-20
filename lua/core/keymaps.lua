@@ -61,16 +61,7 @@ end, opts)
 
 map("n", "<leader><space>", ":noh<CR>", opts)
 
--- Visual search
-map("v", "*", function()
-  require("core.functions").VSetSearch()
-  vim.cmd("normal! //\\<CR>")
-end, opts)
-
-map("v", "#", function()
-  require("core.functions").VSetSearch()
-  vim.cmd("normal! ??\\<CR>")
-end, opts)
+-- Visual * and # are Neovim's own defaults (:help v_star-default). Do not remap them.
 
 -- Leader Key operations
 map("n", "<Leader>ev", ":vsp $MYVIMRC<CR>", opts)
@@ -81,9 +72,6 @@ map("n", "<Leader>ef", ":tabedit " .. vim.fn.stdpath("config") .. "/lua/core/fun
 map("n", "<Leader>ep", function()
   require("oil").open(vim.fn.stdpath("config") .. "/lua/plugins")
 end, { silent = true, desc = "Edit plugin specs" })
-
--- Reload the configuration
-map("n", "<leader>sv", ":source $MYVIMRC<CR>", { silent = true, desc = "Source config" })
 
 map("n", "<leader>m", function()
   if vim.fn.expand("%") ~= "" then

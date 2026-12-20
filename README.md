@@ -68,7 +68,7 @@ Where to change what:
 | Command | What it does |
 |---|---|
 | `:Lazy` | Plugin dashboard (install, update, remove) |
-| `:Lazy sync` / `:Lazy update` | Sync / update all plugins and the lockfile |
+| `:Lazy restore` / `:Lazy update` | Check out the locked versions / update all plugins and the lockfile |
 | `:Lazy profile` | Startup time per plugin |
 | `:Mason` | Installed language servers and tools |
 | `:TSUpdate` | Update Treesitter parsers |
@@ -91,10 +91,9 @@ Leader is `,`.
 
 | Key | Action |
 |---|---|
-| `,w` / `,f` | Toggle Oil / open the current file's directory |
+| `,w` / `,o` | Toggle Oil / open the current file's directory |
 | `,ea` / `,ep` | Open the config / plugin-spec directory |
 | `,ee` `,eg` `,es` `,ef` `,ev` | Edit `init.lua`, `options.lua`, `keymaps.lua`, `functions.lua`, `$MYVIMRC` |
-| `,sv` | Reload the configuration |
 | `<C-p>` / `<C-j>` | Find files / tags |
 | `,fg` / `,fb` | Live grep / buffers |
 | `,t` / `,x` | New tab / close tab |
@@ -125,8 +124,8 @@ use `,k` for hover and `grn`/`gra`/`grr`/`gri` for LSP actions.
 - `grn`, `gra`, `grr`, `gri` are the LSP defaults (rename, code action,
   references, implementation); `gd` is not mapped, use `grn` or the picker.
 - `:Lazy profile` shows what is slowing startup before you remove plugins.
-- The config is the live one: edits take effect on the next Neovim start, or
-  `,sv` for the parts that can be re-sourced.
+- The config is the live one: edits take effect on the next Neovim start.
+  Re-sourcing `init.lua` is not supported by lazy.nvim, so restart instead.
 
 ## Troubleshooting
 
@@ -137,7 +136,7 @@ use `,k` for hover and `grn`/`gra`/`grr`/`gri` for LSP actions.
 | No Treesitter highlight | `:TSInstall <lang>`; needs `tree-sitter-cli` and a C compiler |
 | Clipboard not working | `:checkhealth` -> clipboard provider |
 | Slow startup | `:Lazy profile`, then trim or lazy-load the slow plugin |
-| Plugin errors after pulling | `:Lazy sync`, then restart |
+| Plugin errors after pulling | `:Lazy restore`, then restart |
 
 ## Customization
 
@@ -152,8 +151,13 @@ Drop a spec into the matching `lua/plugins/*.lua` file:
 { "author/plugin.nvim", event = "VeryLazy", opts = {} }
 ```
 
-Then run `:Lazy sync`.
+Then run `:Lazy install`, which also records the new plugin in `lazy-lock.json`.
+Commit the lockfile; CI fails when it changes during a run.
 
 ### Fonts
 Neovim uses your terminal's font. Install a Nerd Font and set it in Windows
 Terminal, iTerm2, Alacritty, ...
+
+## License
+
+MIT, see [LICENSE](LICENSE).

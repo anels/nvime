@@ -36,7 +36,6 @@ return {
       spec = {
         { "<leader>f", group = "Find" },
         { "<leader>e", group = "Edit config" },
-        { "<leader>s", group = "Source" },
       },
     },
   },

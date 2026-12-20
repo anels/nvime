@@ -38,16 +38,5 @@ function M.CleanupBuffer(keep)
   vim.api.nvim_win_set_cursor(0, cursor)
 end
 
--- Set search pattern to visual selection
-function M.VSetSearch()
-  local saved_reg = vim.fn.getreg('"')
-  vim.cmd("normal! gvy")
-  local text = vim.fn.getreg('"')
-  local escaped_text = vim.fn.escape(text, "\\/.*$^~[]")
-  local search_pattern = "\\V" .. vim.fn.substitute(escaped_text, "\n", "\\n", "g")
-  vim.fn.setreg("/", search_pattern)
-  vim.fn.setreg('"', saved_reg)
-end
-
 -- Global references if needed
 return M

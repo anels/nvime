@@ -1,6 +1,12 @@
 -- init.lua
 -- Main entry point for the nvime configuration
 
+-- Neovim 0.13 is the floor (README, CI pin). It also ships the default visual * and # that keymaps.lua relies on.
+if vim.fn.has("nvim-0.13") == 0 then
+  vim.notify("nvime needs Neovim 0.13 or newer", vim.log.levels.ERROR)
+  return
+end
+
 -- Ensure mapleader is set before lazy.nvim and keymaps
 vim.g.mapleader = ","
 vim.g.maplocalleader = ","

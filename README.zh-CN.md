@@ -67,7 +67,7 @@ install.ps1/.sh     把本仓库链接到 Neovim 配置目录
 | 命令 | 作用 |
 |---|---|
 | `:Lazy` | 插件面板（安装、更新、删除） |
-| `:Lazy sync` / `:Lazy update` | 同步 / 更新全部插件和 lockfile |
+| `:Lazy restore` / `:Lazy update` | 检出 lockfile 锁定的版本 / 更新全部插件和 lockfile |
 | `:Lazy profile` | 查看每个插件的启动耗时 |
 | `:Mason` | 已安装的语言服务器和工具 |
 | `:TSUpdate` | 更新 Treesitter parser |
@@ -90,10 +90,9 @@ Leader 是 `,`。
 
 | 按键 | 动作 |
 |---|---|
-| `,w` / `,f` | 开关 Oil / 打开当前文件所在目录 |
+| `,w` / `,o` | 开关 Oil / 打开当前文件所在目录 |
 | `,ea` / `,ep` | 打开配置目录 / 插件 spec 目录 |
 | `,ee` `,eg` `,es` `,ef` `,ev` | 编辑 `init.lua`、`options.lua`、`keymaps.lua`、`functions.lua`、`$MYVIMRC` |
-| `,sv` | 重新加载配置 |
 | `<C-p>` / `<C-j>` | 查找文件 / 标签 |
 | `,fg` / `,fb` | 全文搜索 / buffer 列表 |
 | `,t` / `,x` | 新建标签页 / 关闭标签页 |
@@ -124,7 +123,8 @@ Leader 是 `,`。
 - `grn`、`gra`、`grr`、`gri` 是 LSP 默认键（重命名、code action、引用、实现）；
   `gd` 没有映射，请用 `grn` 或 picker。
 - `:Lazy profile` 能先告诉你是谁拖慢了启动，再决定删谁。
-- 这是"活"配置：改动在下次启动 Neovim 时生效；能用 `,sv` 重载的部分可立即生效。
+- 这是"活"配置：改动在下次启动 Neovim 时生效。lazy.nvim 不支持重新 source
+  `init.lua`，所以请直接重启。
 
 ## 排错
 
@@ -135,7 +135,7 @@ Leader 是 `,`。
 | 没有 Treesitter 高亮 | `:TSInstall <lang>`；需要 `tree-sitter-cli` 和 C 编译器 |
 | 剪贴板不工作 | `:checkhealth` -> 查看 clipboard provider |
 | 启动慢 | `:Lazy profile`，再裁剪或懒加载慢的插件 |
-| 拉取代码后插件报错 | `:Lazy sync`，然后重启 |
+| 拉取代码后插件报错 | `:Lazy restore`，然后重启 |
 
 ## 自定义
 
@@ -150,8 +150,13 @@ Leader 是 `,`。
 { "author/plugin.nvim", event = "VeryLazy", opts = {} }
 ```
 
-然后运行 `:Lazy sync`。
+然后运行 `:Lazy install`，它也会把新插件记进 `lazy-lock.json`。
+请把 lockfile 一起提交；CI 运行期间如果它发生变化就会失败。
 
 ### 字体
 Neovim 使用终端的字体。安装 Nerd Font 后在 Windows Terminal、iTerm2、
 Alacritty 等终端里设置即可。
+
+## 许可证
+
+MIT，见 [LICENSE](LICENSE)。
