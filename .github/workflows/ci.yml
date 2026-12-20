@@ -1,0 +1,142 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Neovim
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/nvim.tar.gz" https://github.com/neovim/neovim/releases/download/v0.13.0/nvim-linux-x86_64.tar.gz
+          echo "c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0  $RUNNER_TEMP/nvim.tar.gz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/nvim.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+
+      - name: Install stylua and selene
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL -o "$RUNNER_TEMP/stylua.zip" https://github.com/JohnnyMorganz/StyLua/releases/download/v2.7.0/stylua-linux-x86_64.zip
+          echo "0614b17b21f02f8ac6f39723c5a2f1920c3421ecefa4e5a79e0e7a871d821849  $RUNNER_TEMP/stylua.zip" | sha256sum -c -
+          unzip -o "$RUNNER_TEMP/stylua.zip" -d "$HOME/.local/bin"
+          curl -fsSL -o "$RUNNER_TEMP/selene.zip" https://github.com/Kampfkarren/selene/releases/download/0.33.0/selene-0.33.0-linux.zip
+          echo "713a9c35758e51ca008a00f6fdc2bdfe36504a04212f06e63013fa5a6fe41168  $RUNNER_TEMP/selene.zip" | sha256sum -c -
+          unzip -o "$RUNNER_TEMP/selene.zip" -d "$HOME/.local/bin"
+          chmod +x "$HOME/.local/bin/stylua" "$HOME/.local/bin/selene"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Check Lua formatting
+        run: stylua --check .
+
+      - name: Lint Lua
+        run: selene .
+
+      - name: Install this config
+        run: bash install.sh
+
+      - name: Re-running the installer keeps the repository
+        run: |
+          bash install.sh
+          test -f init.lua
+          test -L "$HOME/.config/nvim"
+
+      - name: Cache plugins
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.local/share/nvim/lazy
+          key: lazy-${{ runner.os }}-${{ hashFiles('lazy-lock.json') }}
+
+      - name: Install plugins
+        run: nvim --headless "+Lazy! sync" +qa
+
+      - name: Smoke test
+        run: nvim --headless "+luafile tests/smoke.lua"
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Neovim
+        shell: powershell
+        run: |
+          Invoke-WebRequest -Uri https://github.com/neovim/neovim/releases/download/v0.13.0/nvim-win64.zip -OutFile "$env:RUNNER_TEMP\nvim.zip"
+          $hash = (Get-FileHash "$env:RUNNER_TEMP\nvim.zip" -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne "9d740f043722c2c400d36d8ca3fd2e56b8b4438c2dc52e4070111a91194537b8") {
+            throw "nvim zip checksum mismatch: $hash"
+          }
+          Expand-Archive "$env:RUNNER_TEMP\nvim.zip" -DestinationPath "$env:RUNNER_TEMP\nvim"
+          "$env:RUNNER_TEMP\nvim\nvim-win64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Re-running the installer must not delete the repository
+        shell: powershell
+        run: |
+          $sandbox = Join-Path $env:RUNNER_TEMP "nvime-selfdel"
+          New-Item -ItemType Directory (Join-Path $sandbox "nvim") -Force | Out-Null
+          Get-ChildItem -Force | Where-Object { $_.Name -ne ".git" } |
+            Copy-Item -Destination (Join-Path $sandbox "nvim") -Recurse -Force
+          $env:LOCALAPPDATA = $sandbox
+          $ErrorActionPreference = "Continue"
+          $output = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $sandbox "nvim\install.ps1") 2>&1 | Out-String
+          $installExit = $LASTEXITCODE
+          $ErrorActionPreference = "Stop"
+          if (-not (Test-Path (Join-Path $sandbox "nvim\init.lua"))) {
+            throw "install.ps1 deleted its own source directory"
+          }
+          if ($installExit -ne 1) {
+            throw "expected the installer to refuse, got exit code $installExit"
+          }
+          if ($output -notmatch "config directory is this repository") {
+            throw "unexpected refusal message: $output"
+          }
+          Write-Host "source directory intact"
+          $global:LASTEXITCODE = 0
+
+      - name: The installer refuses without nvim
+        shell: powershell
+        run: |
+          $sandbox = Join-Path $env:RUNNER_TEMP "nvime-nonvim"
+          New-Item -ItemType Directory (Join-Path $sandbox "nvim") -Force | Out-Null
+          Get-ChildItem -Force | Where-Object { $_.Name -ne ".git" } |
+            Copy-Item -Destination (Join-Path $sandbox "nvim") -Recurse -Force
+          $env:LOCALAPPDATA = $sandbox
+          $nvimBin = Join-Path $env:RUNNER_TEMP "nvim\nvim-win64\bin"
+          $env:PATH = ($env:PATH -split ";" | Where-Object { $_ -ne $nvimBin }) -join ";"
+          $ErrorActionPreference = "Continue"
+          $output = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $sandbox "nvim\install.ps1") 2>&1 | Out-String
+          $installExit = $LASTEXITCODE
+          $ErrorActionPreference = "Stop"
+          if ($installExit -ne 1) {
+            throw "expected exit 1 without nvim, got $installExit"
+          }
+          if ($output -notmatch "not installed") {
+            throw "expected the nvim guard message, got: $output"
+          }
+          Write-Host "nvim guard verified"
+          $global:LASTEXITCODE = 0
+
+      - name: Install this config
+        shell: powershell
+        run: .\install.ps1
+
+      - name: Cache plugins
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~\AppData\Local\nvim-data\lazy
+          key: lazy-${{ runner.os }}-${{ hashFiles('lazy-lock.json') }}
+
+      - name: Install plugins
+        run: nvim --headless "+Lazy! sync" +qa
+
+      - name: Smoke test
+        run: nvim --headless "+luafile tests/smoke.lua"
