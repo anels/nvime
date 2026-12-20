@@ -40,6 +40,18 @@ jobs:
       - name: Lint Lua
         run: selene .
 
+      - name: The installer refuses when the repository is the config directory
+        run: |
+          sandbox="$(mktemp -d)"
+          mkdir -p "$sandbox/.config"
+          cp -R "$GITHUB_WORKSPACE" "$sandbox/.config/nvim"
+          status=0
+          output="$(HOME="$sandbox" bash "$sandbox/.config/nvim/install.sh" 2>&1)" || status=$?
+          test "$status" -eq 1 || { echo "expected exit 1, got $status"; exit 1; }
+          echo "$output" | grep -q "config directory is this repository" || { echo "unexpected output: $output"; exit 1; }
+          test -f "$sandbox/.config/nvim/init.lua"
+          test ! -L "$sandbox/.config/nvim"
+
       - name: Install this config
         run: bash install.sh
 
@@ -55,11 +67,14 @@ jobs:
           path: ~/.local/share/nvim/lazy
           key: lazy-${{ runner.os }}-${{ hashFiles('lazy-lock.json') }}
 
-      - name: Install plugins
-        run: nvim --headless "+Lazy! sync" +qa
+      - name: Install the locked plugin versions
+        run: nvim --headless "+Lazy! restore" +qa
 
       - name: Smoke test
         run: nvim --headless "+luafile tests/smoke.lua"
+
+      - name: The lockfile is unchanged
+        run: git diff --exit-code lazy-lock.json
 
   windows:
     runs-on: windows-latest
@@ -135,8 +150,11 @@ jobs:
           path: ~\AppData\Local\nvim-data\lazy
           key: lazy-${{ runner.os }}-${{ hashFiles('lazy-lock.json') }}
 
-      - name: Install plugins
-        run: nvim --headless "+Lazy! sync" +qa
+      - name: Install the locked plugin versions
+        run: nvim --headless "+Lazy! restore" +qa
 
       - name: Smoke test
         run: nvim --headless "+luafile tests/smoke.lua"
+
+      - name: The lockfile is unchanged
+        run: git diff --exit-code lazy-lock.json
