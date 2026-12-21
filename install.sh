@@ -11,11 +11,17 @@ if ! command -v nvim >/dev/null 2>&1; then
   exit 1
 fi
 
-# A real directory (not a link) that is this repository: moving it to the
-# backup would take the repository away and leave a link pointing at itself.
-if [ -d "$NVIM_DIR" ] && [ ! -L "$NVIM_DIR" ] && [ "$(cd "$NVIM_DIR" && pwd -P)" = "$(cd "$SOURCE_DIR" && pwd -P)" ]; then
-  echo "The Neovim config directory is this repository ($SOURCE_DIR). Move the repository elsewhere before running this script." >&2
-  exit 1
+# A real directory (not a link) that is this repository, or holds it: moving it
+# to the backup would take the repository away and leave a broken link.
+if [ -d "$NVIM_DIR" ] && [ ! -L "$NVIM_DIR" ]; then
+  nvim_real="$(cd "$NVIM_DIR" && pwd -P)"
+  source_real="$(cd "$SOURCE_DIR" && pwd -P)"
+  case "$source_real/" in
+    "$nvim_real"/*)
+      echo "The Neovim config directory is, or contains, this repository ($SOURCE_DIR). Move the repository elsewhere before running this script." >&2
+      exit 1
+      ;;
+  esac
 fi
 
 echo -e "\033[0;32mInstalling nvime for Neovim on Mac/Linux...\033[0m"

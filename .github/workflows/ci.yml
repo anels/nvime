@@ -40,17 +40,26 @@ jobs:
       - name: Lint Lua
         run: selene .
 
-      - name: The installer refuses when the repository is the config directory
+      - name: The installer refuses when the config directory is or holds the repository
         run: |
-          sandbox="$(mktemp -d)"
-          mkdir -p "$sandbox/.config"
-          cp -R "$GITHUB_WORKSPACE" "$sandbox/.config/nvim"
-          status=0
-          output="$(HOME="$sandbox" bash "$sandbox/.config/nvim/install.sh" 2>&1)" || status=$?
-          test "$status" -eq 1 || { echo "expected exit 1, got $status"; exit 1; }
-          echo "$output" | grep -q "config directory is this repository" || { echo "unexpected output: $output"; exit 1; }
-          test -f "$sandbox/.config/nvim/init.lua"
-          test ! -L "$sandbox/.config/nvim"
+          refuses() {
+            sandbox="$(mktemp -d)"
+            mkdir -p "$sandbox/.config"
+            cp -R "$GITHUB_WORKSPACE" "$sandbox/.config/nvim"
+            repo="$sandbox/.config/nvim$1"
+            if [ -n "$1" ]; then
+              mkdir -p "$repo"
+              cp -R "$GITHUB_WORKSPACE/." "$repo"
+            fi
+            status=0
+            output="$(HOME="$sandbox" bash "$repo/install.sh" 2>&1)" || status=$?
+            test "$status" -eq 1 || { echo "expected exit 1, got $status"; exit 1; }
+            echo "$output" | grep -q "this repository" || { echo "unexpected output: $output"; exit 1; }
+            test -f "$repo/init.lua"
+            test ! -L "$sandbox/.config/nvim"
+          }
+          refuses ""
+          refuses "/nvime"
 
       - name: Install this config
         run: bash install.sh
@@ -71,6 +80,7 @@ jobs:
         run: nvim --headless "+Lazy! restore" +qa
 
       - name: Smoke test
+        timeout-minutes: 5
         run: nvim --headless "+luafile tests/smoke.lua"
 
       - name: The lockfile is unchanged
@@ -154,6 +164,7 @@ jobs:
         run: nvim --headless "+Lazy! restore" +qa
 
       - name: Smoke test
+        timeout-minutes: 5
         run: nvim --headless "+luafile tests/smoke.lua"
 
       - name: The lockfile is unchanged

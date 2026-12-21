@@ -1,3 +1,4 @@
-lazy-lock.json text eol=lf
+# Keep LF in the working tree on every OS. install.sh breaks with CRLF line
+# endings and stylua.toml expects Unix line endings.
 *.lua text eol=lf
 *.sh text eol=lf

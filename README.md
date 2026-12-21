@@ -110,6 +110,9 @@ Leader is `,`.
 | `>>` / `<<` (visual) | Indent and keep the selection |
 | `,y` (visual) | Yank to the system clipboard |
 
+`,sv` is gone (lazy.nvim cannot re-source `init.lua`, restart instead) and the
+Oil "current directory" key moved from `,f` to `,o`.
+
 `<C-w>`, `<C-a>` and `<C-t>` keep their Vim defaults (window prefix, increment,
 tag jump). `K` and `<Tab>` are deliberately remapped (join lines, bracket match);
 use `,k` for hover and `grn`/`gra`/`grr`/`gri` for LSP actions.
