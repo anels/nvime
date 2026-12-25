@@ -16,6 +16,10 @@ cd nvime
 nvim                   # first launch downloads the plugins
 ```
 
+`nvim` without a file opens a start screen with this folder's recent files and
+shortcuts to find files, search text and see what changed in git. Press `,` for
+the menu.
+
 Then install the language servers once, inside Neovim:
 
 ```vim
@@ -23,7 +27,8 @@ Then install the language servers once, inside Neovim:
 ```
 
 Restart Neovim. You should get completion, diagnostics and hover
-in Lua, Python and TypeScript/JavaScript files.
+in Lua, Python and TypeScript/JavaScript files. While a server is missing, the
+first file that needs it shows a reminder.
 
 ## What you need
 
@@ -95,16 +100,17 @@ Leader is `,`.
 | `,ea` / `,ep` | Open the config / plugin-spec directory |
 | `,ee` `,eg` `,es` `,ef` `,ev` | Edit `init.lua`, `options.lua`, `keymaps.lua`, `functions.lua`, `$MYVIMRC` |
 | `<C-p>` / `<C-j>` | Find files / tags |
+| `,ff` / `,fr` / `,fc` | Find files / recent files / files changed in git |
 | `,fg` / `,fb` | Live grep / buffers |
 | `,t` / `,x` | New tab / close tab |
 | `<C-Tab>` / `<C-S-Tab>` | Next / previous tab |
 | `,a` | Select the whole buffer |
 | `,k` | LSP hover (`K` is reserved for joining lines) |
 | `,m` | Write, run `make`, open the quickfix list |
-| `,q` / `<F4>` | Strip trailing whitespace / save, clean up, clear highlights |
+| `,q` / `<F4>` | Strip trailing whitespace / clean up, save, clear highlights |
 | `, ` | Clear search highlight |
 | `<F3>` | Maximize the current window |
-| `B` / `E` | Beginning / end of line (`$` and `^` are disabled) |
+| `B` / `E` | Beginning / end of line (same as `^` / `$`) |
 | `<Tab>` | Bracket matching (`%`) |
 | `<Space>` | Toggle a fold when on one, otherwise insert a space |
 | `>>` / `<<` (visual) | Indent and keep the selection |
@@ -123,7 +129,8 @@ use `,k` for hover and `grn`/`gra`/`grr`/`gri` for LSP actions.
 - Hover is `,k`, not `K`. `K` joins the current line with the next one.
 - `nvim .` opens the current directory; Oil handles directory buffers.
 - In Oil: `<CR>` enters, `-` goes up, and the buffer is just text - `dd` a line
-  to delete, `cw` a name to rename, then `:w` applies the changes.
+  to delete, `cw` a name to rename, then `:w` applies the changes. Deletes ask
+  for confirmation, a simple create or rename does not.
 - `grn`, `gra`, `grr`, `gri` are the LSP defaults (rename, code action,
   references, implementation); `gd` is not mapped, use `grn` or the picker.
 - `:Lazy profile` shows what is slowing startup before you remove plugins.

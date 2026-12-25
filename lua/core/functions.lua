@@ -4,7 +4,7 @@ local M = {}
 -- CleanupBuffer: Removes trailing whitespace and excess blank lines
 function M.CleanupBuffer(keep)
   keep = keep or 1
-  if vim.bo.binary then
+  if vim.bo.binary or not vim.bo.modifiable then
     return
   end
 

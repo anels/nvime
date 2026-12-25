@@ -12,6 +12,8 @@ return {
     lazy = false,
     build = function()
       if vim.fn.executable("tree-sitter") == 1 then
+        -- lazy.nvim runs a build function before the plugin is loaded, so :TSUpdate does not exist yet
+        require("lazy").load({ plugins = { "nvim-treesitter" } })
         vim.cmd("TSUpdate")
       end
     end,

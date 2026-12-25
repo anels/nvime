@@ -27,13 +27,24 @@ local function run()
     check("plugin count <= 18", count <= 18, count)
   end
 
+  -- Every start screen entry runs a command that exists before any key has loaded a plugin
+  local actions = 0
+  for _, item in ipairs(vim.tbl_get(package.loaded, "mini.starter", "config", "items") or {}) do
+    if type(item) == "table" and type(item.action) == "string" then
+      actions = actions + 1
+      local command = item.action:match("^%a+")
+      check("start screen command :" .. command, vim.fn.exists(":" .. command) > 0)
+    end
+  end
+  check("the start screen has entries", actions > 0, actions)
+
   -- Vim defaults are restored
-  for _, key in ipairs({ "<C-w>", "<C-a>", "<C-t>" }) do
+  for _, key in ipairs({ "<C-w>", "<C-a>", "<C-t>", "$", "^" }) do
     check("default restored " .. key, vim.fn.maparg(key, "n") == "")
   end
 
   -- Custom mappings exist
-  for _, key in ipairs({ ",a", ",k", ",t", ",x", ",w", ",o" }) do
+  for _, key in ipairs({ ",a", ",k", ",t", ",x", ",w", ",o", ",ff", ",fr", ",fc" }) do
     check("mapped " .. key, vim.fn.maparg(key, "n") ~= "")
   end
 
@@ -46,6 +57,7 @@ local function run()
     for _, map in ipairs(vim.api.nvim_get_keymap(mode)) do
       if vim.startswith(map.lhs, vim.g.mapleader) and #map.lhs > #vim.g.mapleader then
         table.insert(leader_keys, { mode = mode, lhs = map.lhs })
+        check(("menu name for %s %s"):format(mode, map.lhs), (map.desc or "") ~= "")
       end
     end
   end
@@ -59,6 +71,88 @@ local function run()
     end
   end
   check("no leader mapping is a prefix of another", #clashes == 0, table.concat(clashes, ", "))
+
+  local function press(key)
+    return pcall(function()
+      vim.fn.maparg(key, "n", false, true).callback()
+    end)
+  end
+
+  -- Closing the only tab says so instead of raising E784
+  local tab_ok, tab_err = press(",x")
+  check(",x on the only tab raises no error", tab_ok, tab_err)
+  check(",x keeps the only tab", vim.fn.tabpagenr("$") == 1)
+  vim.cmd("tabnew")
+  press(",x")
+  check(",x closes a second tab", vim.fn.tabpagenr("$") == 1)
+
+  -- <C-p> finds files on the start screen too
+  vim.cmd("enew")
+  local starter_ok, starter_err = pcall(function()
+    require("mini.starter").open()
+  end)
+  check("the start screen opens", starter_ok and vim.bo.filetype == "ministarter", starter_err)
+  check("<C-p> is not taken by the start screen", vim.fn.maparg("<C-p>", "n", false, true).buffer ~= 1)
+
+  -- A folder opens in Oil, and ,w never drops unsaved edits of the listing
+  vim.cmd("enew")
+  vim.cmd.edit(".")
+  vim.wait(2000, function()
+    return vim.bo.filetype == "oil" and vim.bo.modifiable
+  end)
+  check("a folder opens in Oil", vim.bo.filetype == "oil", vim.bo.filetype)
+  vim.api.nvim_buf_set_lines(0, -1, -1, false, { "pending.txt" })
+  press(",w")
+  check(",w keeps a listing with unsaved edits", vim.bo.filetype == "oil" and vim.bo.modified)
+  vim.bo.modified = false
+  press(",w")
+  check(",w closes a listing without edits", vim.bo.filetype ~= "oil", vim.bo.filetype)
+
+  -- <F4> cleans up first, so the saved file is clean and nothing is left unsaved
+  local saved = vim.fn.tempname() .. ".txt"
+  vim.cmd.edit(saved)
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "text   " })
+  press("<F4>")
+  check("<F4> leaves nothing unsaved", not vim.bo.modified)
+  check("<F4> saves the cleaned text", vim.deep_equal(vim.fn.readfile(saved), { "text" }))
+  vim.fn.delete(saved)
+
+  -- ... it says so when there is no file name to save to
+  local said, notify = {}, vim.notify
+  vim.notify = function(msg)
+    table.insert(said, msg)
+  end
+  vim.cmd("enew")
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "text" })
+  press("<F4>")
+  vim.notify = notify
+  check("<F4> reports a buffer without a name", #said == 1, vim.inspect(said))
+  vim.bo.modified = false
+
+  -- ... and it still saves buffers that a plugin writes, such as an Oil listing
+  vim.cmd("enew")
+  vim.api.nvim_buf_set_name(0, "smoke://listing")
+  vim.bo.buftype = "acwrite"
+  local writes = 0
+  vim.api.nvim_create_autocmd("BufWriteCmd", {
+    buffer = 0,
+    callback = function()
+      writes = writes + 1
+    end,
+  })
+  press("<F4>")
+  check("<F4> saves a buffer that a plugin writes", writes == 1, writes)
+  vim.bo.modified = false
+
+  -- These keys raise no error in a read-only screen such as the start screen (,m still runs make)
+  vim.cmd("enew")
+  vim.api.nvim_buf_set_name(0, "smoke://screen")
+  vim.bo.buftype = "nofile"
+  vim.bo.modifiable = false
+  for _, key in ipairs({ ",q", ",m", "<F4>" }) do
+    local key_ok, key_err = press(key)
+    check(key .. " raises no error in a read-only screen", key_ok, key_err)
+  end
 
   -- Visual * and # are Neovim's own defaults, not a config override
   for _, key in ipairs({ "*", "#" }) do
@@ -122,18 +216,52 @@ local function run()
   check("hidden is on", vim.o.hidden == true)
   check("swapfile is on", vim.bo.swapfile == true)
 
-  -- mini.nvim loads lazily on BufReadPre
-  local tmp = vim.fn.tempname() .. ".txt"
-  vim.fn.writefile({ "hello" }, tmp)
-  vim.cmd.edit(tmp)
-  check("mini loads on BufReadPre", package.loaded["mini.indentscope"] ~= nil)
-  vim.fn.delete(tmp)
+  -- mini.nvim loads at startup, because the start screen opens on VimEnter
+  check("the start screen is set up", package.loaded["mini.starter"] ~= nil)
+  check("indent guides are set up", package.loaded["mini.indentscope"] ~= nil)
 
   -- LSP configs are discovered from lsp/
   for _, name in ipairs({ "lua_ls", "pyright", "ts_ls" }) do
     check("lsp config " .. name, vim.lsp.config[name] ~= nil)
   end
   check("LspAttach handler registered", #vim.api.nvim_get_autocmds({ event = "LspAttach" }) > 0)
+
+  -- A missing language server is reported once, with the command that installs it
+  local real_executable = vim.fn.executable
+  local missing = {}
+  vim.fn.executable = function()
+    return 0
+  end
+  vim.notify = function(msg)
+    table.insert(missing, msg)
+  end
+  local lsp_ok, lsp_err = pcall(dofile, "lua/core/lsp.lua")
+  press(",k")
+  check(",k says that no server is running", #missing == 1, vim.inspect(missing))
+  missing = {}
+  vim.cmd("enew")
+  vim.bo.buftype = "nofile" -- a preview window is not a file
+  vim.bo.filetype = "python"
+  local preview_autocmds = #vim.api.nvim_get_autocmds({ group = "nvime_lsp_missing", event = "User" })
+  check("a preview does not use up the reminder", preview_autocmds == 0, preview_autocmds)
+  for _ = 1, 2 do
+    vim.cmd("enew")
+    vim.bo.filetype = "python"
+  end
+  -- This runs before VimEnter, so the report waits for VeryLazy, which a headless Neovim never sends
+  vim.wait(50)
+  check("the reminder waits for VeryLazy", #missing == 0, vim.inspect(missing))
+  vim.api.nvim_exec_autocmds("User", { group = "nvime_lsp_missing", pattern = "VeryLazy" })
+  vim.wait(200, function()
+    return #missing > 1
+  end)
+  vim.fn.executable, vim.notify = real_executable, real_notify
+  check("lsp.lua runs without any server", lsp_ok, lsp_err)
+  check(
+    "a missing server is reported once",
+    #missing == 1 and tostring(missing[1]):find(":MasonInstall pyright", 1, true) ~= nil,
+    vim.inspect(missing)
+  )
 
   -- Per-language indentation from after/ftplugin
   local expected = {

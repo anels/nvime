@@ -34,6 +34,18 @@ if not vim.uv.fs_stat(lazypath) then
     vim.notify("Failed to install lazy.nvim:\n" .. output, vim.log.levels.ERROR)
     return
   end
+
+  -- Move to the locked version: the first install writes lazy.nvim's own commit back to the lockfile
+  local read, lock = pcall(function()
+    return vim.json.decode(table.concat(vim.fn.readfile(vim.fn.stdpath("config") .. "/lazy-lock.json"), "\n"))
+  end)
+  local commit = read and vim.tbl_get(lock, "lazy.nvim", "commit")
+  if commit then
+    output = vim.fn.system({ "git", "-C", lazypath, "checkout", "--quiet", commit })
+    if vim.v.shell_error ~= 0 then
+      vim.notify("Using the latest lazy.nvim, not the locked one:\n" .. output, vim.log.levels.WARN)
+    end
+  end
 end
 vim.opt.rtp:prepend(lazypath)
 
